@@ -10,8 +10,8 @@ Multi-step quiz that recommends products from a merchant-selected collection.
 
 Shoppers answer questions step by step; results show a top pick plus related matches. Merchants configure everything in the theme editor — no app required.
 
-- **Page:** _add link_
-- **Password:** _add password_
+- **Page:** [https://custom-sections-it.myshopify.com/pages/quiz](https://custom-sections-it.myshopify.com/pages/quiz)
+- **Password:** shaoru
 
 **Highlights**
 

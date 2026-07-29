@@ -457,9 +457,9 @@
             "image_YGwPPU": {
               "type": "image",
               "settings": {
-                "image": "shopify://shop_images/18k-rose-gold-bloom-pendant.jpg",
+                "image": "shopify://shop_images/gold-bird-necklace_925x_840bfcdc-5397-4599-9df6-d132e5225116.jpg",
                 "link": "",
-                "image_ratio": "portrait",
+                "image_ratio": "adapt",
                 "width": "fill",
                 "custom_width": 100,
                 "width_mobile": "fill",

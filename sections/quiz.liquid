@@ -1,0 +1,966 @@
+
+
+{% liquid
+  assign section_settings = section.settings
+  assign total_steps = section.blocks.size | at_least: 1
+  assign initial_progress = 100.0 | divided_by: total_steps
+  assign initial_progress_ratio = 1.0 | divided_by: total_steps
+%}
+
+{% capture steps %}
+  {% content_for 'blocks' %}
+{% endcapture %}
+
+{% render 'contrast-override',
+  background_color: section_settings.background_color,
+  section_id: section.id
+%}
+
+
+<div class="section-background color-custom-{{ section.id }}"></div>
+<div
+  class="
+    section
+    section--{{ section_settings.section_width }}
+    color-custom-{{ section.id }}
+    quiz
+    quiz--animation-{{ section_settings.animation_style }}
+  "
+  style="
+    --quiz-transition-duration: {{ section_settings.animation_duration }}ms;
+    --quiz-transition-delay: {{ section_settings.animation_delay }}ms;
+    {% if section_settings.accent_color != blank %}
+      --quiz-accent-color: {{ section_settings.accent_color }};
+    {% endif %}
+  "
+>
+  <quiz-component
+    class="quiz__wrapper spacing-style"
+    style="{% render 'spacing-style', settings: section_settings %}"
+    data-quiz-id="{{ section.id }}"
+    data-transition-duration="{{ section_settings.animation_duration }}"
+    data-transition-delay="{{ section_settings.animation_delay }}"
+    data-animation-style="{{ section_settings.animation_style }}"
+    data-select-placeholder="{{ 'blocks.quiz.select_placeholder' | t | escape }}"
+    data-view-product-label="{{ 'blocks.quiz.view_product' | t | escape }}"
+    data-shop-collection-label="{{ 'blocks.quiz.shop_collection' | t | escape }}"
+    data-more-label="{{ 'blocks.quiz.more' | t | escape }}"
+    data-less-label="{{ 'blocks.quiz.less' | t | escape }}"
+    {% if section_settings.collection != blank %}
+      data-collection-handle="{{ section_settings.collection.handle }}"
+      data-collection-url="{{ section_settings.collection.url }}"
+    {% endif %}
+  >
+    {% if section_settings.show_progress_bar %}
+      <div class="quiz__progress" ref="progress">
+        <div class="quiz__progress-meta">
+          <span
+            class="quiz__progress-label"
+            ref="progressLabel"
+            data-template="{{ 'blocks.quiz.progress' | t: current: '[current]', total: total_steps }}"
+          >
+            {{- 'blocks.quiz.progress' | t: current: 1, total: total_steps -}}
+          </span>
+          <span class="quiz__progress-percentage" ref="progressPercentage">{{ initial_progress | round }}%</span>
+        </div>
+        <div class="quiz__progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ initial_progress | round }}">
+          <div
+            class="quiz__progress-fill"
+            ref="progressFill"
+            style="--quiz-progress: {{ initial_progress_ratio }};"
+          ></div>
+        </div>
+      </div>
+    {% endif %}
+
+    <div
+      class="quiz__stage"
+      ref="stage"
+    >
+      {{ steps }}
+    </div>
+
+    <div class="quiz__nav" ref="nav">
+      <button
+        type="button"
+        class="button-secondary quiz__nav-button quiz__nav-button--previous"
+        ref="previousButton"
+        on:click="/previous"
+        hidden
+      >
+        {{ section_settings.previous_label }}
+      </button>
+      <button
+        type="button"
+        class="button quiz__nav-button quiz__nav-button--next"
+        ref="nextButton"
+        data-next-label="{{ section_settings.next_label | escape }}"
+        data-results-label="{{ section_settings.results_label | escape }}"
+        on:click="/next"
+        disabled
+        aria-disabled="true"
+      >
+        {{ section_settings.next_label }}
+      </button>
+    </div>
+
+    <div
+      class="quiz-loading"
+      ref="loading"
+      hidden
+      data-loading-1="{{ 'blocks.quiz.loading_analyzing' | t | escape }}"
+      data-loading-2="{{ 'blocks.quiz.loading_matching' | t | escape }}"
+      data-loading-3="{{ 'blocks.quiz.loading_almost' | t | escape }}"
+      data-loading-4="{{ 'blocks.quiz.loading_ready' | t | escape }}"
+    >
+      <p class="quiz-loading__text" ref="loadingText" aria-live="polite">
+        {{- 'blocks.quiz.loading_analyzing' | t -}}
+      </p>
+      <div class="quiz-loading__track" aria-hidden="true">
+        <span class="quiz-loading__fill" ref="loadingFill"></span>
+      </div>
+    </div>
+
+    <div class="quiz-results" ref="results" hidden>
+      <div class="quiz-results__wrap" ref="resultsContent">
+        <div class="quiz-results__chips" ref="answersList"></div>
+
+        <p class="quiz-results__kicker">{{ 'blocks.quiz.top_pick' | t }}</p>
+        <h2 class="quiz-results__product-name" ref="productName"></h2>
+        <p class="quiz-results__product-price" ref="productPrice"></p>
+
+        <div class="quiz-results__stage" ref="productStage"></div>
+
+        <div class="quiz-results__desc-block" ref="productDescBlock" hidden>
+          <p class="quiz-results__desc" ref="productDesc"></p>
+          <button
+            type="button"
+            class="quiz-results__desc-toggle"
+            ref="descToggle"
+            hidden
+            aria-expanded="false"
+            on:click="/toggleDescription"
+          >
+            {{- 'blocks.quiz.more' | t -}}
+          </button>
+        </div>
+
+        <div class="quiz-results__cta-row" ref="productActions"></div>
+
+        <div class="quiz-results__also" ref="alsoMatched" hidden>
+          <p class="quiz-results__also-head">{{ 'blocks.quiz.also_matched' | t }}</p>
+          <div class="quiz-results__strip" ref="alsoStrip"></div>
+        </div>
+
+        <div class="quiz-results__retake">
+          <button
+            type="button"
+            class="quiz-results__retake-button"
+            ref="retakeButton"
+            on:click="/retake"
+          >
+            {{ 'blocks.quiz.retake_title' | t }}
+          </button>
+        </div>
+      </div>
+
+      <div class="quiz-results__empty" ref="resultsEmpty" hidden>
+        <h2 class="quiz-results__empty-title">{{ 'blocks.quiz.results_title' | t }}</h2>
+        <p class="quiz-results__empty-text">{{ 'blocks.quiz.no_results' | t }}</p>
+        <button
+          type="button"
+          class="quiz-results__retake-button"
+          on:click="/retake"
+        >
+          {{ 'blocks.quiz.retake_title' | t }}
+        </button>
+      </div>
+    </div>
+
+    <script type="application/json" data-quiz-products>
+      [
+        {%- if section_settings.collection != blank -%}
+          {%- for product in section_settings.collection.products limit: 50 -%}
+            {%- unless forloop.first -%},{%- endunless -%}
+            {
+              "id": {{ product.id | json }},
+              "title": {{ product.title | json }},
+              "handle": {{ product.handle | json }},
+              "url": {{ product.url | json }},
+              "priceMin": {{ product.price_min | json }},
+              "priceMax": {{ product.price_max | json }},
+              "price": {{ product.price_min | money | strip_html | json }},
+              "productType": {{ product.type | json }},
+              "tags": {{ product.tags | json }},
+              "options": [
+                {%- for option in product.options_with_values -%}
+                  {%- unless forloop.first -%},{%- endunless -%}
+                  {
+                    "name": {{ option.name | json }},
+                    "values": {{ option.values | json }}
+                  }
+                {%- endfor -%}
+              ],
+              "image": {% if product.featured_image != blank %}{{ product.featured_image | image_url: width: 900 | json }}{% else %}null{% endif %},
+              "description": {{ product.description | strip_html | truncate: 600 | json }}
+            }
+          {%- endfor -%}
+        {%- endif -%}
+      ]
+    </script>
+  </quiz-component>
+</div>
+
+<link rel="modulepreload" href="{{ 'quiz.js' | asset_url }}">
+<script
+  src="{{ 'quiz.js' | asset_url }}"
+  type="module"
+></script>
+
+{% stylesheet %}
+  quiz-component {
+    scroll-margin-block-start: calc(var(--header-height, 0px) + 1.25rem);
+  }
+
+  .quiz__wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-lg, 24px);
+  }
+
+  .quiz__progress {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-2xs, 8px);
+  }
+
+  .quiz__nav {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--gap-sm, 12px);
+  }
+
+  .quiz__progress[hidden],
+  .quiz__stage[hidden],
+  .quiz__nav[hidden],
+  quiz-component.quiz--flow-hidden .quiz__progress,
+  quiz-component.quiz--flow-hidden .quiz__stage,
+  quiz-component.quiz--flow-hidden .quiz__nav {
+    display: none !important;
+  }
+
+  .quiz__progress-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+
+  .quiz__progress-percentage {
+    opacity: var(--opacity-muted-text, 0.7);
+  }
+
+  .quiz__progress-track {
+    height: 6px;
+    border-radius: var(--style-border-radius-pills, 99px);
+    background-color: color-mix(in srgb, var(--color-foreground) 12%, transparent);
+    overflow: hidden;
+  }
+
+  .quiz__progress-fill {
+    width: calc(var(--quiz-progress, 0) * 100%);
+    height: 100%;
+    border-radius: inherit;
+    background-color: var(--quiz-accent-color, var(--color-primary-button-background));
+    transition: width var(--quiz-transition-duration) var(--animation-easing);
+  }
+
+  .quiz__stage {
+    position: relative;
+  }
+
+  .quiz__step {
+    width: 100%;
+  }
+
+  .quiz__step[hidden] {
+    display: none !important;
+  }
+
+  .quiz__step-layer {
+    width: 100%;
+    opacity: 1;
+    transition: opacity var(--quiz-transition-duration) var(--animation-easing),
+      transform var(--quiz-transition-duration) var(--animation-easing);
+  }
+
+  .quiz--animation-slide .quiz__step-layer {
+    transform: translateX(12px);
+  }
+
+  .quiz--animation-slide .quiz__step--leave-forward .quiz__step-layer {
+    transform: translateX(-12px);
+  }
+
+  .quiz--animation-slide .quiz__step--leave-backward .quiz__step-layer {
+    transform: translateX(12px);
+  }
+
+  .quiz--animation-none .quiz__step-layer {
+    transition: none;
+  }
+
+  .quiz__step--active .quiz__step-layer {
+    opacity: 1;
+    transform: none;
+  }
+
+  .quiz__step--leave-forward .quiz__step-layer,
+  .quiz__step--leave-backward .quiz__step-layer {
+    opacity: 0;
+  }
+
+  .quiz__step--enter-forward .quiz__step-layer,
+  .quiz__step--enter-backward .quiz__step-layer {
+    opacity: 0;
+    transition: none;
+  }
+
+  .quiz--animation-slide .quiz__step--enter-forward .quiz__step-layer {
+    transform: translateX(12px);
+  }
+
+  .quiz--animation-slide .quiz__step--enter-backward .quiz__step-layer {
+    transform: translateX(-12px);
+  }
+
+  quiz-component:not([data-ready]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  quiz-component[data-ready] {
+    opacity: 1;
+  }
+
+  .quiz__nav-button[hidden] {
+    display: none;
+  }
+
+  .quiz__nav-button--previous {
+    margin-inline-end: auto;
+  }
+
+  .quiz__nav-button--next:disabled,
+  .quiz__nav-button--next.is-disabled,
+  .quiz__nav-button--next[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .quiz-loading,
+  .quiz-results {
+    display: none;
+  }
+
+  .quiz-loading.is-visible,
+  .quiz-results.is-visible {
+    display: block;
+  }
+
+  .quiz-loading {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 22rem;
+    margin-inline: auto;
+    padding-block: var(--padding-4xl, 64px) var(--padding-3xl, 48px);
+    text-align: center;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity var(--quiz-transition-duration, 300ms) var(--animation-easing, ease),
+      transform var(--quiz-transition-duration, 300ms) var(--animation-easing, ease);
+  }
+
+  .quiz-loading.is-ready {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .quiz-loading__text {
+    display: block;
+    width: 100%;
+    margin: 0 0 var(--gap-lg, 24px);
+    min-height: 2.8em;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .quiz-loading__track {
+    display: block;
+    width: 100%;
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--style-border-radius-pills, 99px);
+    background-color: color-mix(in srgb, var(--color-foreground) 14%, transparent);
+  }
+
+  .quiz-loading__fill {
+    display: block;
+    width: 0%;
+    height: 100%;
+    border-radius: inherit;
+    background-color: var(--quiz-accent-color, var(--color-primary-button-background));
+    transition: width 2.4s linear;
+  }
+
+  .quiz-results {
+    scroll-margin-block-start: calc(var(--header-height, 0px) + 1.25rem);
+    opacity: 0;
+    transform: scale(0.98);
+    transition: opacity 350ms var(--animation-easing, ease),
+      transform 350ms var(--animation-easing, ease);
+  }
+
+  .quiz-results.is-ready {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .quiz-results__wrap {
+    max-width: 57.5rem;
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .quiz-results__chips {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-block-end: 2.25rem;
+  }
+
+  .quiz-results__chip {
+    font-size: 0.71875rem;
+    line-height: 1.3;
+    padding: 0.4375rem 0.875rem;
+    border: var(--style-border-width, 1px) solid var(--color-border);
+    border-radius: var(--style-border-radius-pills, 99px);
+    color: color-mix(in srgb, var(--color-foreground) 62%, transparent);
+  }
+
+  .quiz-results__chip b {
+    color: var(--color-foreground);
+    font-weight: 600;
+  }
+
+  .quiz-results__kicker {
+    margin: 0 0 0.875rem;
+    font-size: 0.71875rem;
+    font-weight: 600;
+    letter-spacing: 0.125em;
+    text-transform: uppercase;
+    color: var(--quiz-accent-color, var(--color-foreground));
+  }
+
+  .quiz-results__product-name {
+    margin: 0 0 0.5rem;
+    font-family: var(--font-heading--family);
+    font-style: var(--font-heading--style);
+    font-weight: var(--font-heading--weight);
+    font-size: clamp(1.75rem, 1.2rem + 1.8vw, 2.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  .quiz-results__product-price {
+    margin: 0 0 1.75rem;
+    font-size: 1.125rem;
+    font-weight: 500;
+    color: var(--quiz-accent-color, var(--color-foreground));
+  }
+
+  .quiz-results__stage {
+    position: relative;
+    width: 100%;
+    max-width: 22rem;
+    aspect-ratio: 1;
+    height: auto;
+    margin: 0 auto 2rem;
+    overflow: hidden;
+    border: var(--style-border-width, 1px) solid var(--color-border);
+    border-radius: var(--style-border-radius-inputs, 8px);
+    background-color: color-mix(in srgb, var(--color-foreground) 6%, var(--color-background));
+  }
+
+  .quiz-results__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .quiz-results__desc-block {
+    max-width: 32.5rem;
+    margin: 0 auto 2rem;
+    text-align: center;
+  }
+
+  .quiz-results__desc {
+    --quiz-desc-lines: 3;
+    --quiz-desc-line-height: 1.75;
+    --quiz-desc-font-size: 0.9375rem;
+    --quiz-desc-collapsed-height: calc(
+      var(--quiz-desc-font-size) * var(--quiz-desc-line-height) * var(--quiz-desc-lines)
+    );
+
+    margin: 0;
+    font-size: var(--quiz-desc-font-size);
+    line-height: var(--quiz-desc-line-height);
+    color: color-mix(in srgb, var(--color-foreground) 72%, transparent);
+    max-height: var(--quiz-desc-collapsed-height);
+    overflow: hidden;
+    transition: max-height 350ms var(--animation-easing, ease);
+  }
+
+  .quiz-results__desc-block.is-expanded .quiz-results__desc {
+    max-height: none;
+  }
+
+  .quiz-results__desc-toggle {
+    margin-block-start: 0.5rem;
+    padding: 0;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-foreground);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transition: opacity var(--animation-speed, 160ms) var(--animation-easing, ease);
+  }
+
+  .quiz-results__desc-toggle:hover {
+    opacity: 0.7;
+  }
+
+  .quiz-results__cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    margin-block-end: 3.5rem;
+  }
+
+  .quiz-results__cta,
+  .quiz-results__retake-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 10.5rem;
+    min-height: 2.75rem;
+    padding: 0.75rem 1.5rem;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-align: center;
+    text-decoration: none;
+    border-radius: var(--style-border-radius-pills, 99px);
+    cursor: pointer;
+    transition: background-color var(--animation-speed, 160ms) var(--animation-easing, ease),
+      color var(--animation-speed, 160ms) var(--animation-easing, ease),
+      border-color var(--animation-speed, 160ms) var(--animation-easing, ease);
+  }
+
+  .quiz-results__cta--primary {
+    color: var(--color-background);
+    background-color: var(--color-foreground);
+    border: 1.5px solid var(--color-foreground);
+  }
+
+  .quiz-results__cta--primary:hover {
+    color: var(--color-foreground);
+    background-color: transparent;
+    border-color: var(--color-foreground);
+  }
+
+  .quiz-results__cta--secondary,
+  .quiz-results__retake-button {
+    color: var(--color-foreground);
+    background: transparent;
+    border: 1.5px solid var(--color-foreground);
+  }
+
+  .quiz-results__cta--secondary:hover,
+  .quiz-results__retake-button:hover {
+    color: var(--color-background);
+    background-color: var(--color-foreground);
+    border-color: var(--color-foreground);
+  }
+
+  .quiz-results__also-head {
+    margin: 0 0 1.375rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--color-foreground) 62%, transparent);
+  }
+
+  .quiz-results__strip {
+    display: flex;
+    justify-content: center;
+    gap: 1.125rem;
+    overflow-x: auto;
+    padding-block-end: 0.375rem;
+  }
+
+  .quiz-results__strip-card {
+    flex: 0 0 auto;
+    width: 10rem;
+    color: inherit;
+    text-decoration: none;
+    text-align: start;
+  }
+
+  .quiz-results__strip-media {
+    height: 11.875rem;
+    margin-block-end: 0.625rem;
+    overflow: hidden;
+    border: var(--style-border-width, 1px) solid var(--color-border);
+    border-radius: 6px;
+    background-color: color-mix(in srgb, var(--color-foreground) 6%, var(--color-background));
+    transition: border-color var(--animation-speed, 160ms) var(--animation-easing, ease);
+  }
+
+  .quiz-results__strip-card:hover .quiz-results__strip-media {
+    border-color: var(--quiz-accent-color, var(--color-foreground));
+  }
+
+  .quiz-results__strip-image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .quiz-results__strip-name {
+    margin: 0 0 0.125rem;
+    font-size: 0.78125rem;
+    font-weight: 600;
+  }
+
+  .quiz-results__strip-price {
+    margin: 0;
+    font-size: 0.75rem;
+    color: var(--quiz-accent-color, color-mix(in srgb, var(--color-foreground) 70%, transparent));
+  }
+
+  .quiz-results__retake {
+    margin-block-start: 3.5rem;
+  }
+
+  .quiz-results__empty {
+    max-width: 32rem;
+    margin-inline: auto;
+    text-align: center;
+  }
+
+  .quiz-results__empty-title {
+    margin: 0 0 var(--gap-md, 16px);
+    font-family: var(--font-heading--family);
+    font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2rem);
+  }
+
+  .quiz-results__empty-text {
+    margin: 0 0 var(--gap-lg, 24px);
+    opacity: var(--opacity-muted-text, 0.8);
+  }
+
+  @media screen and (max-width: 749px) {
+    .quiz-results__cta-row {
+      flex-direction: column;
+      align-items: stretch;
+      margin-block-end: 3rem;
+    }
+
+    .quiz-results__cta {
+      width: 100%;
+    }
+
+    .quiz-results__strip {
+      justify-content: flex-start;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .quiz__step-layer,
+    .quiz__progress-fill,
+    .quiz-loading,
+    .quiz-loading__fill,
+    .quiz-results,
+    .quiz-results__desc {
+      transition-duration: 0.01ms;
+      transition-delay: 0s;
+    }
+
+    .quiz--animation-slide .quiz__step-layer,
+    .quiz--animation-slide .quiz__step--leave-forward .quiz__step-layer,
+    .quiz--animation-slide .quiz__step--leave-backward .quiz__step-layer,
+    .quiz--animation-slide .quiz__step--enter-forward .quiz__step-layer,
+    .quiz--animation-slide .quiz__step--enter-backward .quiz__step-layer {
+      transform: none;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Quiz",
+  "class": "section-wrapper",
+  "blocks": [
+    {
+      "type": "_quiz-step"
+    }
+  ],
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "settings": [
+    {
+      "type": "collection",
+      "id": "collection",
+      "label": "t:settings.collection",
+      "info": "t:info.quiz_product_source"
+    },
+    {
+      "type": "checkbox",
+      "id": "show_progress_bar",
+      "label": "t:settings.show_progress_bar",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "t:content.size"
+    },
+    {
+      "type": "select",
+      "id": "section_width",
+      "label": "t:settings.width",
+      "options": [
+        {
+          "value": "page-width",
+          "label": "t:options.page"
+        },
+        {
+          "value": "full-width",
+          "label": "t:options.full"
+        }
+      ],
+      "default": "page-width"
+    },
+    {
+      "type": "header",
+      "content": "t:content.appearance"
+    },
+    {
+      "type": "color",
+      "id": "background_color",
+      "label": "t:settings.background_color",
+      "placeholder": "t:settings.default"
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "t:settings.accent_color",
+      "placeholder": "t:settings.default"
+    },
+    {
+      "type": "header",
+      "content": "t:content.animation"
+    },
+    {
+      "type": "select",
+      "id": "animation_style",
+      "label": "t:settings.animation",
+      "options": [
+        {
+          "value": "slide",
+          "label": "t:options.slide"
+        },
+        {
+          "value": "dissolve",
+          "label": "t:options.dissolve"
+        },
+        {
+          "value": "none",
+          "label": "t:options.none"
+        }
+      ],
+      "default": "slide"
+    },
+    {
+      "type": "range",
+      "id": "animation_duration",
+      "label": "t:settings.animation_duration",
+      "min": 100,
+      "max": 800,
+      "step": 50,
+      "unit": "ms",
+      "default": 300,
+      "visible_if": "{{ section.settings.animation_style != 'none' }}"
+    },
+    {
+      "type": "range",
+      "id": "animation_delay",
+      "label": "t:settings.animation_delay",
+      "min": 0,
+      "max": 500,
+      "step": 25,
+      "unit": "ms",
+      "default": 0,
+      "visible_if": "{{ section.settings.animation_style != 'none' }}"
+    },
+    {
+      "type": "header",
+      "content": "t:content.navigation"
+    },
+    {
+      "type": "text",
+      "id": "next_label",
+      "label": "t:settings.label",
+      "default": "t:text_defaults.next"
+    },
+    {
+      "type": "text",
+      "id": "results_label",
+      "label": "t:settings.results_label",
+      "default": "t:text_defaults.see_results"
+    },
+    {
+      "type": "text",
+      "id": "previous_label",
+      "label": "t:settings.label",
+      "default": "t:text_defaults.back"
+    },
+    {
+      "type": "header",
+      "content": "t:content.padding"
+    },
+    {
+      "type": "range",
+      "id": "padding-block-start",
+      "label": "t:settings.top",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-block-end",
+      "label": "t:settings.bottom",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    }
+  ],
+  "presets": [
+    {
+      "name": "Quiz",
+      "category": "t:categories.forms",
+      "settings": {
+        "padding-block-start": 48,
+        "padding-block-end": 48
+      },
+      "blocks": {
+        "step_1": {
+          "type": "_quiz-step",
+          "blocks": {
+            "question": {
+              "type": "_quiz-question",
+              "settings": {
+                "question": "What are you looking for?",
+                "helper_text": "Select one below",
+                "answers_per_row": 2
+              },
+              "blocks": {
+                "answer_1": {
+                  "type": "_quiz-answer",
+                  "settings": {
+                    "label": "Everyday essentials",
+                    "value": "essentials"
+                  }
+                },
+                "answer_2": {
+                  "type": "_quiz-answer",
+                  "settings": {
+                    "label": "Something special",
+                    "value": "special"
+                  }
+                }
+              },
+              "block_order": ["answer_1", "answer_2"]
+            },
+            "image": {
+              "type": "image",
+              "settings": {
+                "image_ratio": "landscape"
+              }
+            }
+          },
+          "block_order": ["question", "image"]
+        },
+        "step_2": {
+          "type": "_quiz-step",
+          "blocks": {
+            "question": {
+              "type": "_quiz-question",
+              "settings": {
+                "question": "How often will you use it?",
+                "question_type": "select"
+              },
+              "blocks": {
+                "answer_1": {
+                  "type": "_quiz-answer",
+                  "settings": {
+                    "label": "Every day",
+                    "value": "daily"
+                  }
+                },
+                "answer_2": {
+                  "type": "_quiz-answer",
+                  "settings": {
+                    "label": "A few times a week",
+                    "value": "weekly"
+                  }
+                },
+                "answer_3": {
+                  "type": "_quiz-answer",
+                  "settings": {
+                    "label": "Occasionally",
+                    "value": "occasionally"
+                  }
+                }
+              },
+              "block_order": ["answer_1", "answer_2", "answer_3"]
+            },
+            "image": {
+              "type": "image",
+              "settings": {
+                "image_ratio": "landscape"
+              }
+            }
+          },
+          "block_order": ["question", "image"]
+        }
+      },
+      "block_order": ["step_1", "step_2"]
+    }
+  ]
+}
+{% endschema %}

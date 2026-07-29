@@ -1,0 +1,854 @@
+{% liquid
+  assign block_settings = block.settings
+  assign question_type = block_settings.question_type | default: 'buttons'
+  assign filter_by = block_settings.filter_by | default: 'tag'
+  assign priority_filter = block_settings.priority_filter
+  assign select_id = 'Quiz-select-' | append: block.id
+  assign listbox_id = 'Quiz-listbox-' | append: block.id
+  assign range_id = 'Quiz-range-' | append: block.id
+
+  # Same ratio mapping as blocks/image.liquid.
+  assign media_ratio = '16 / 9'
+  case block_settings.image_ratio
+    when 'portrait'
+      assign media_ratio = '4 / 5'
+    when 'square'
+      assign media_ratio = '1'
+  endcase
+
+  assign range_min = block_settings.range_min | default: 0
+  assign range_max = block_settings.range_max | default: 100
+  assign range_step = block_settings.range_step | default: 1
+  assign range_format = block_settings.range_format | default: 'price'
+  if range_max <= range_min
+    assign range_max = range_min | plus: 1
+  endif
+  if range_step <= 0
+    assign range_step = 1
+  endif
+
+  # Range has no fixed answer value — start spanning the full bounds.
+  assign range_from = range_min
+  assign range_to = range_max
+
+  assign range_span = range_max | minus: range_min
+  if range_span == 0
+    assign range_progress_start = 0
+    assign range_progress_end = 100
+  else
+    assign range_progress_start = 0
+    assign range_progress_end = 100
+  endif
+
+  # Merchant enters major currency units (50 = $50). Shopify money filters use minor units.
+  assign currency_code = localization.country.currency.iso_code
+  assign currency_digits = 2
+  if currency_code == 'JPY' or currency_code == 'KRW' or currency_code == 'VND' or currency_code == 'CLP' or currency_code == 'ISK' or currency_code == 'UGX' or currency_code == 'XAF' or currency_code == 'XOF' or currency_code == 'XPF'
+    assign currency_digits = 0
+  endif
+  assign currency_factor = 1
+  if currency_digits == 2
+    assign currency_factor = 100
+  elsif currency_digits == 3
+    assign currency_factor = 1000
+  endif
+
+  if range_format == 'price'
+    assign range_from_display = range_from | times: currency_factor | money | strip_html
+    assign range_to_display = range_to | times: currency_factor | money | strip_html
+    assign range_min_display = range_min | times: currency_factor | money | strip_html
+    assign range_max_display = range_max | times: currency_factor | money | strip_html
+  else
+    assign range_from_display = range_from
+    assign range_to_display = range_to
+    assign range_min_display = range_min
+    assign range_max_display = range_max
+  endif
+%}
+
+<div
+  class="quiz-question quiz-question--{{ question_type }} spacing-style"
+  data-quiz-question
+  data-question-type="{{ question_type }}"
+  data-question-id="{{ block.id }}"
+  data-filter-by="{{ filter_by }}"
+  {% if priority_filter %}
+    data-priority="true"
+  {% endif %}
+  {% if question_type == 'range' %}
+    data-selected-min="{{ range_from }}"
+    data-selected-max="{{ range_to }}"
+  {% elsif block_settings.default_value != blank %}
+    data-default-value="{{ block_settings.default_value | escape }}"
+  {% endif %}
+  style="{% render 'spacing-style', settings: block_settings %}"
+  {{ block.shopify_attributes }}
+>
+  {% if block_settings.question != blank %}
+    <p
+      class="quiz-question__title {{ block_settings.type_preset | default: 'h3' }}"
+      id="Quiz-label-{{ block.id }}"
+    >
+      {{- block_settings.question -}}
+    </p>
+  {% endif %}
+
+  {% if block_settings.helper_text != blank %}
+    <p class="quiz-question__helper">{{ block_settings.helper_text }}</p>
+  {% endif %}
+
+  {% capture answers %}
+    {% content_for 'blocks' %}
+  {% endcapture %}
+
+  {% if question_type == 'range' %}
+    <div
+      class="quiz-range"
+      data-quiz-range
+      data-format="{{ range_format }}"
+      data-currency="{{ currency_code }}"
+      data-currency-digits="{{ currency_digits }}"
+      data-money-format="{{ shop.money_format | strip_html | escape }}"
+      style="--quiz-range-from: {{ range_progress_start }}; --quiz-range-to: {{ range_progress_end }};"
+    >
+      <div class="quiz-range__values" aria-live="polite">
+        <div class="quiz-range__value-block">
+          <span class="quiz-range__value-label">{{ 'blocks.quiz.range_min' | t }}</span>
+          <output class="quiz-range__value" data-quiz-range-from>{{ range_from_display }}</output>
+        </div>
+        <div class="quiz-range__value-block quiz-range__value-block--end">
+          <span class="quiz-range__value-label">{{ 'blocks.quiz.range_max' | t }}</span>
+          <output class="quiz-range__value" data-quiz-range-to>{{ range_to_display }}</output>
+        </div>
+      </div>
+      <div class="quiz-range__track-wrap">
+        <div class="quiz-range__track" aria-hidden="true">
+          <span
+            class="quiz-range__track-fill"
+            data-quiz-range-fill
+            style="left: {{ range_progress_start }}%; width: {{ range_progress_end | minus: range_progress_start }}%;"
+          ></span>
+        </div>
+        <input
+          type="range"
+          id="{{ range_id }}-min"
+          class="quiz-range__input quiz-range__input--min"
+          data-quiz-range-min
+          min="{{ range_min }}"
+          max="{{ range_max }}"
+          step="{{ range_step }}"
+          value="{{ range_from }}"
+          aria-label="{{ 'blocks.quiz.range_min' | t }}"
+          aria-valuemin="{{ range_min }}"
+          aria-valuemax="{{ range_max }}"
+          aria-valuenow="{{ range_from }}"
+          {% if block_settings.question != blank %}
+            aria-describedby="Quiz-label-{{ block.id }}"
+          {% endif %}
+          on:input="/updateRange"
+        >
+        <input
+          type="range"
+          id="{{ range_id }}-max"
+          class="quiz-range__input quiz-range__input--max is-active"
+          data-quiz-range-max
+          min="{{ range_min }}"
+          max="{{ range_max }}"
+          step="{{ range_step }}"
+          value="{{ range_to }}"
+          aria-label="{{ 'blocks.quiz.range_max' | t }}"
+          aria-valuemin="{{ range_min }}"
+          aria-valuemax="{{ range_max }}"
+          aria-valuenow="{{ range_to }}"
+          {% if block_settings.question != blank %}
+            aria-describedby="Quiz-label-{{ block.id }}"
+          {% endif %}
+          on:input="/updateRange"
+        >
+      </div>
+      <div class="quiz-range__bounds">
+        <span class="quiz-range__bound" data-quiz-range-bound-min>{{ range_min_display }}</span>
+        <span class="quiz-range__bound" data-quiz-range-bound-max>{{ range_max_display }}</span>
+      </div>
+    </div>
+  {% elsif question_type == 'select' %}
+    <div
+      class="quiz-select"
+      data-quiz-select
+      data-open="false"
+    >
+      <button
+        type="button"
+        id="{{ select_id }}"
+        class="quiz-select__trigger"
+        data-quiz-select-trigger
+        aria-haspopup="listbox"
+        aria-expanded="false"
+        aria-controls="{{ listbox_id }}"
+        {% if block_settings.question != blank %}
+          aria-labelledby="Quiz-label-{{ block.id }} {{ select_id }}"
+        {% endif %}
+        on:click="/toggleSelect"
+      >
+        <span class="quiz-select__label" data-quiz-select-label>
+          {{- 'blocks.quiz.select_placeholder' | t -}}
+        </span>
+        <span class="quiz-select__chevron svg-wrapper" aria-hidden="true">
+          {{- 'icon-caret.svg' | inline_asset_content -}}
+        </span>
+      </button>
+      <div
+        id="{{ listbox_id }}"
+        class="quiz-select__list"
+        data-quiz-select-list
+        role="listbox"
+        {% if block_settings.question != blank %}
+          aria-labelledby="Quiz-label-{{ block.id }}"
+        {% endif %}
+        hidden
+      >
+        {{ answers }}
+      </div>
+    </div>
+  {% else %}
+    <div
+      class="quiz-question__answers"
+      style="--quiz-answers-per-row: {{ block_settings.answers_per_row | default: 1 }}; --quiz-answer-media-ratio: {{ media_ratio }};"
+    >
+      {{ answers }}
+    </div>
+  {% endif %}
+</div>
+
+{% stylesheet %}
+  .quiz-question {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-sm, 12px);
+    width: 100%;
+    min-width: 0;
+  }
+
+  .quiz-question__title,
+  .quiz-question__helper {
+    margin: 0;
+  }
+
+  .quiz-question__helper {
+    opacity: var(--opacity-muted-text, 0.7);
+  }
+
+  .quiz-question__answers {
+    display: grid;
+    grid-template-columns: repeat(var(--quiz-answers-per-row, 1), 1fr);
+    gap: var(--gap-sm, 12px);
+    margin-block-start: var(--gap-xs, 8px);
+  }
+
+  .quiz-question > .quiz-range,
+  .quiz-question > .quiz-select {
+    margin-block-start: var(--gap-xs, 8px);
+  }
+
+  @media screen and (max-width: 749px) {
+    .quiz-question__answers {
+      grid-template-columns: 1fr;
+      gap: var(--gap-xs, 8px);
+      margin-block-start: var(--gap-sm, 12px);
+    }
+
+    .quiz-question > .quiz-range,
+    .quiz-question > .quiz-select {
+      margin-block-start: var(--gap-sm, 12px);
+    }
+
+    .quiz-question {
+      gap: var(--gap-xs, 8px);
+    }
+
+    .quiz-question .quiz-question__title:is(.h1, .h2, .h3, .h4, .h5, .h6) {
+      font-size: 1.25rem;
+    }
+  }
+
+  /* Swatch answers flow as a wrapping row of pills regardless of the answers layout. */
+  .quiz-question--swatches .quiz-question__answers {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .quiz-range {
+    --quiz-range-fill: var(--color-foreground);
+    --quiz-range-track: color-mix(in srgb, var(--color-foreground) 40%, transparent);
+    --quiz-range-thumb-size: 1.5rem;
+
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-md, 16px);
+    width: 100%;
+    max-width: 32rem;
+    padding-block: var(--padding-sm, 10px);
+  }
+
+  .quiz-range__values {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--gap-md, 16px);
+  }
+
+  .quiz-range__value-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2em;
+    min-width: 0;
+  }
+
+  .quiz-range__value-block--end {
+    text-align: end;
+    align-items: end;
+  }
+
+  .quiz-range__value-label {
+    font-size: 0.75em;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: var(--opacity-muted-text, 0.7);
+  }
+
+  .quiz-range__value {
+    margin: 0;
+    font-size: 1.25em;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .quiz-range__bounds {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--gap-sm, 12px);
+  }
+
+  .quiz-range__bound {
+    font-size: 0.8125em;
+    font-variant-numeric: tabular-nums;
+    opacity: var(--opacity-muted-text, 0.7);
+  }
+
+  .quiz-range__track-wrap {
+    position: relative;
+    z-index: 0;
+    height: var(--quiz-range-thumb-size);
+  }
+
+  /* Unselected track — keep this clearly visible on white. */
+  .quiz-range__track {
+    position: absolute;
+    z-index: 0;
+    inset-block: calc(50% - 2.5px);
+    inset-inline: 0;
+    height: 5px;
+    border-radius: 99px;
+    background-color: var(--quiz-range-track);
+    pointer-events: none;
+  }
+
+  /* Selected range — solid bar between the two thumbs. */
+  .quiz-range__track-fill {
+    position: absolute;
+    top: 50%;
+    height: 7px;
+    transform: translateY(-50%);
+    border-radius: 99px;
+    background-color: var(--quiz-range-fill);
+  }
+
+  /*
+    Outrank base.css `input:not([type=checkbox],[type=radio])` so the opaque
+    input background does not cover the custom track fill.
+  */
+  input[type='range'].quiz-range__input {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: 100%;
+    height: var(--quiz-range-thumb-size);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-color: transparent;
+    border-radius: 0;
+    background: none;
+    background-color: transparent;
+    box-shadow: none;
+    color: transparent;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    pointer-events: none;
+    accent-color: transparent;
+  }
+
+  input[type='range'].quiz-range__input:focus,
+  input[type='range'].quiz-range__input:focus-visible {
+    outline: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  /* Collapse native tracks so they cannot cover our custom fill. */
+  input[type='range'].quiz-range__input::-webkit-slider-runnable-track {
+    height: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  input[type='range'].quiz-range__input::-moz-range-track {
+    height: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  input[type='range'].quiz-range__input::-moz-range-progress {
+    height: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  input[type='range'].quiz-range__input::-webkit-slider-thumb {
+    width: var(--quiz-range-thumb-size);
+    height: var(--quiz-range-thumb-size);
+    margin-top: calc(var(--quiz-range-thumb-size) / -2);
+    border: 2px solid var(--quiz-range-fill);
+    border-radius: 50%;
+    background: var(--color-background);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+    appearance: none;
+    -webkit-appearance: none;
+    pointer-events: auto;
+    cursor: grab;
+  }
+
+  input[type='range'].quiz-range__input::-moz-range-thumb {
+    width: var(--quiz-range-thumb-size);
+    height: var(--quiz-range-thumb-size);
+    border: 2px solid var(--quiz-range-fill);
+    border-radius: 50%;
+    background: var(--color-background);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+    appearance: none;
+    pointer-events: auto;
+    cursor: grab;
+  }
+
+  input[type='range'].quiz-range__input:active::-webkit-slider-thumb,
+  input[type='range'].quiz-range__input:active::-moz-range-thumb {
+    cursor: grabbing;
+  }
+
+  input[type='range'].quiz-range__input:focus-visible::-webkit-slider-thumb,
+  input[type='range'].quiz-range__input:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--quiz-range-fill) 28%, transparent);
+  }
+
+  input[type='range'].quiz-range__input--min {
+    z-index: 2;
+  }
+
+  input[type='range'].quiz-range__input--max {
+    z-index: 3;
+  }
+
+  input[type='range'].quiz-range__input.is-active {
+    z-index: 4;
+  }
+
+  .quiz-select {
+    position: relative;
+    max-width: 22rem;
+  }
+
+  .quiz-select__trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap-sm, 12px);
+    width: 100%;
+    margin: 0;
+    padding-block: var(--padding-md);
+    padding-inline: var(--padding-lg);
+    text-align: start;
+    background-color: var(--color-input-background, var(--color-background));
+    color: var(--color-input-text, var(--color-foreground));
+    border: var(--style-border-width-inputs, 1px) solid var(--color-input-border, var(--color-border));
+    border-radius: var(--style-border-radius-inputs, 8px);
+    cursor: pointer;
+    transition: border-color var(--animation-speed, 200ms) var(--animation-easing, ease),
+      box-shadow var(--animation-speed, 200ms) var(--animation-easing, ease);
+  }
+
+  .quiz-select__trigger:hover {
+    border-color: color-mix(in srgb, var(--color-foreground) 40%, transparent);
+  }
+
+  .quiz-select__trigger:focus-visible {
+    outline: 2px solid var(--quiz-accent-color, var(--color-foreground));
+    outline-offset: 2px;
+  }
+
+  .quiz-select[data-open='true'] .quiz-select__trigger {
+    border-color: var(--quiz-accent-color, var(--color-foreground));
+    box-shadow: 0 0 0 1px var(--quiz-accent-color, var(--color-foreground));
+  }
+
+  .quiz-select__label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .quiz-select__chevron {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: var(--icon-size-2xs, 12px);
+    height: var(--icon-size-2xs, 12px);
+    transition: transform var(--animation-speed, 200ms) var(--animation-easing, ease);
+  }
+
+  .quiz-select[data-open='true'] .quiz-select__chevron {
+    transform: rotate(180deg);
+  }
+
+  .quiz-select__list {
+    position: absolute;
+    z-index: 2;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin: 0;
+    padding: var(--padding-2xs, 4px);
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    border: var(--style-border-width-inputs, 1px) solid var(--color-border);
+    border-radius: var(--style-border-radius-inputs, 8px);
+    box-shadow: var(--shadow-popover, 0 8px 24px rgb(0 0 0 / 12%));
+    opacity: 0;
+    transform: translateY(-6px);
+    transform-origin: top center;
+    pointer-events: none;
+    transition: opacity var(--animation-speed, 200ms) var(--animation-easing, ease),
+      transform var(--animation-speed, 200ms) var(--animation-easing, ease);
+  }
+
+  .quiz-select__list[hidden] {
+    display: none;
+  }
+
+  .quiz-select__list.is-open {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .quiz-select__list .quiz-answer {
+    padding: var(--padding-sm, 10px) var(--padding-md, 14px);
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+
+  .quiz-select__list .quiz-answer:hover,
+  .quiz-select__list .quiz-answer:focus-visible {
+    background-color: color-mix(in srgb, var(--color-foreground) 8%, transparent);
+  }
+
+  .quiz-select__list .quiz-answer[aria-pressed='true'] {
+    background-color: color-mix(
+      in srgb,
+      var(--quiz-accent-color, var(--color-foreground)) 10%,
+      transparent
+    );
+    animation: none;
+  }
+
+  .quiz-select__list .quiz-answer__check {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .quiz-select__list,
+    .quiz-select__chevron,
+    .quiz-select__trigger {
+      transition-duration: 0.01ms;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:names.quiz_question",
+  "tag": null,
+  "blocks": [
+    {
+      "type": "_quiz-answer"
+    }
+  ],
+  "settings": [
+    {
+      "type": "text",
+      "id": "question",
+      "label": "t:settings.question",
+      "default": "t:text_defaults.quiz_question"
+    },
+    {
+      "type": "select",
+      "id": "type_preset",
+      "label": "t:settings.heading_preset",
+      "options": [
+        {
+          "value": "paragraph",
+          "label": "t:options.paragraph"
+        },
+        {
+          "value": "h2",
+          "label": "t:options.h2"
+        },
+        {
+          "value": "h3",
+          "label": "t:options.h3"
+        },
+        {
+          "value": "h4",
+          "label": "t:options.h4"
+        },
+        {
+          "value": "h5",
+          "label": "t:options.h5"
+        },
+        {
+          "value": "h6",
+          "label": "t:options.h6"
+        }
+      ],
+      "default": "h3",
+      "info": "t:info.edit_presets_in_theme_settings"
+    },
+    {
+      "type": "select",
+      "id": "question_type",
+      "label": "t:settings.question_type",
+      "options": [
+        {
+          "value": "buttons",
+          "label": "t:options.buttons"
+        },
+        {
+          "value": "buttons-with-image",
+          "label": "t:options.buttons_with_images"
+        },
+        {
+          "value": "swatches",
+          "label": "t:options.swatches"
+        },
+        {
+          "value": "select",
+          "label": "t:options.select"
+        },
+        {
+          "value": "range",
+          "label": "t:options.range_slider"
+        }
+      ],
+      "default": "buttons"
+    },
+    {
+      "type": "select",
+      "id": "filter_by",
+      "label": "t:settings.filter_by",
+      "options": [
+        {
+          "value": "tag",
+          "label": "t:options.tag"
+        },
+        {
+          "value": "option",
+          "label": "t:options.product_option"
+        },
+        {
+          "value": "product_type",
+          "label": "t:options.product_type"
+        },
+        {
+          "value": "price",
+          "label": "t:options.price"
+        }
+      ],
+      "default": "tag",
+      "info": "t:info.quiz_filter_by"
+    },
+    {
+      "type": "checkbox",
+      "id": "priority_filter",
+      "label": "t:settings.quiz_priority_filter",
+      "default": false,
+      "info": "t:info.quiz_priority_filter"
+    },
+    {
+      "type": "text",
+      "id": "helper_text",
+      "label": "t:settings.helper_text"
+    },
+    {
+      "type": "select",
+      "id": "image_ratio",
+      "label": "t:settings.aspect_ratio",
+      "options": [
+        {
+          "value": "landscape",
+          "label": "t:options.landscape"
+        },
+        {
+          "value": "square",
+          "label": "t:options.square"
+        },
+        {
+          "value": "portrait",
+          "label": "t:options.portrait"
+        }
+      ],
+      "default": "landscape",
+      "visible_if": "{{ block.settings.question_type == 'buttons-with-image' }}"
+    },
+    {
+      "type": "range",
+      "id": "answers_per_row",
+      "label": "t:settings.answers_per_row",
+      "min": 1,
+      "max": 4,
+      "step": 1,
+      "default": 1,
+      "visible_if": "{{ block.settings.question_type == 'buttons' or block.settings.question_type == 'buttons-with-image' }}"
+    },
+    {
+      "type": "number",
+      "id": "range_min",
+      "label": "t:settings.range_min",
+      "default": 0,
+      "visible_if": "{{ block.settings.question_type == 'range' }}"
+    },
+    {
+      "type": "number",
+      "id": "range_max",
+      "label": "t:settings.range_max",
+      "default": 100,
+      "visible_if": "{{ block.settings.question_type == 'range' }}"
+    },
+    {
+      "type": "number",
+      "id": "range_step",
+      "label": "t:settings.range_step",
+      "default": 1,
+      "visible_if": "{{ block.settings.question_type == 'range' }}"
+    },
+    {
+      "type": "select",
+      "id": "range_format",
+      "label": "t:settings.range_format",
+      "options": [
+        {
+          "value": "price",
+          "label": "t:options.price"
+        },
+        {
+          "value": "number",
+          "label": "t:options.number"
+        }
+      ],
+      "default": "price",
+      "visible_if": "{{ block.settings.question_type == 'range' }}"
+    },
+    {
+      "type": "text",
+      "id": "default_value",
+      "label": "t:settings.default_value",
+      "info": "t:info.quiz_default_value",
+      "visible_if": "{{ block.settings.question_type != 'range' }}"
+    },
+    {
+      "type": "header",
+      "content": "t:content.padding"
+    },
+    {
+      "type": "range",
+      "id": "padding-block-start",
+      "label": "t:settings.top",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-block-end",
+      "label": "t:settings.bottom",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-inline-start",
+      "label": "t:settings.left",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    },
+    {
+      "type": "range",
+      "id": "padding-inline-end",
+      "label": "t:settings.right",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 0
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:names.quiz_question",
+      "blocks": {
+        "answer_1": {
+          "type": "_quiz-answer",
+          "settings": {
+            "label": "Yes",
+            "value": "yes"
+          }
+        },
+        "answer_2": {
+          "type": "_quiz-answer",
+          "settings": {
+            "label": "No",
+            "value": "no"
+          }
+        }
+      },
+      "block_order": ["answer_1", "answer_2"]
+    }
+  ]
+}
+{% endschema %}

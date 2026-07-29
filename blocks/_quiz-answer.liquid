@@ -1,0 +1,304 @@
+
+
+{% liquid
+  assign block_settings = block.settings
+  assign answer_value = block_settings.value | default: block_settings.label
+
+  # Mirrors the swatch snippet's precedence: image wins over color.
+  assign swatch_value = null
+  if block_settings.color != blank
+    assign swatch_value = 'rgb(' | append: block_settings.color.rgb | append: ')'
+  endif
+  if block_settings.image
+    assign swatch_image_url = block_settings.image | image_url: width: 80
+    assign swatch_value = 'url(' | append: swatch_image_url | append: ')'
+  endif
+%}
+
+<button
+  type="button"
+  class="quiz-answer"
+  data-quiz-answer
+  data-value="{{ answer_value | escape }}"
+  data-label="{{ block_settings.label | escape }}"
+  aria-pressed="false"
+  on:click="/selectAnswer"
+  {{ block.shopify_attributes }}
+>
+  <span class="quiz-answer__check svg-wrapper">
+    {{- 'icon-checkmark.svg' | inline_asset_content -}}
+  </span>
+  <span class="quiz-answer__media{% unless block_settings.image %} quiz-answer__media--placeholder{% endunless %}">
+    {%- if block_settings.image -%}
+      {{
+        block_settings.image
+        | image_url: width: 800
+        | image_tag:
+          widths: '320, 480, 800',
+          class: 'quiz-answer__image',
+          sizes: '(min-width: 750px) 400px, 100vw'
+      }}
+    {%- endif -%}
+  </span>
+  <span
+    class="swatch swatch--filter quiz-answer__swatch{% if swatch_value == null %} swatch--unavailable{% endif %}"
+    {% if swatch_value %}
+      style="--swatch-background: {{ swatch_value }};"
+    {% endif %}
+  ></span>
+  <span class="quiz-answer__label">{{ block_settings.label }}</span>
+  {% if block_settings.description != blank %}
+    <span class="quiz-answer__description">{{ block_settings.description }}</span>
+  {% endif %}
+</button>
+
+{% render 'swatch-styles' %}
+
+{% stylesheet %}
+  .quiz-answer {
+    --quiz-answer-accent: var(--quiz-accent-color, var(--color-primary-button-background));
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--gap-2xs, 4px);
+    width: 100%;
+    min-width: 0;
+    padding: var(--padding-lg) var(--padding-xl);
+    text-align: left;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    border: var(--style-border-width-inputs) solid var(--color-border);
+    border-radius: var(--style-border-radius-inputs);
+    cursor: pointer;
+    transition: border-color var(--animation-speed) var(--animation-easing),
+      background-color var(--animation-speed) var(--animation-easing),
+      box-shadow var(--animation-speed) var(--animation-easing);
+  }
+
+  .quiz-answer:hover {
+    border-color: color-mix(in srgb, var(--color-foreground) 40%, transparent);
+  }
+
+  .quiz-answer[aria-pressed='true'] {
+    border-color: var(--quiz-answer-accent);
+    background-color: color-mix(in srgb, var(--quiz-answer-accent) 8%, var(--color-background));
+    box-shadow: 0 0 0 1px var(--quiz-answer-accent);
+    animation: quiz-answer-pop 220ms var(--animation-easing);
+  }
+
+  @keyframes quiz-answer-pop {
+    from {
+      transform: scale(0.98);
+    }
+
+    to {
+      transform: scale(1);
+    }
+  }
+
+  .quiz-answer__check {
+    position: absolute;
+    top: var(--padding-sm);
+    right: var(--padding-sm);
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background-color: var(--quiz-answer-accent);
+    color: var(--color-primary-button-text);
+    opacity: 0;
+    transform: scale(0.6);
+    transition: opacity var(--animation-speed) var(--animation-easing),
+      transform var(--animation-speed) var(--animation-easing);
+  }
+
+  .quiz-answer[aria-pressed='true'] .quiz-answer__check {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .quiz-answer__check svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .quiz-answer__description {
+    font-size: 0.875em;
+    opacity: var(--opacity-muted-text, 0.7);
+  }
+
+  .quiz-answer__label {
+    font-size: 1em;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  /*
+    Media and swatch are rendered for every answer and revealed by the parent question type.
+    Selectors use `.quiz-answer >` to outrank the base `.swatch { display: block }` rule
+    from swatch-styles, whose position in the bundled stylesheet is not guaranteed.
+  */
+  .quiz-answer > .quiz-answer__media,
+  .quiz-answer > .quiz-answer__swatch {
+    display: none;
+  }
+
+  /* The image bleeds edge to edge: the card drops its own padding and clips the image
+     with its border radius, while the text keeps inline padding and is centered. */
+  .quiz-question--buttons-with-image .quiz-answer {
+    padding: 0;
+    padding-block-end: var(--padding-xs, 8px);
+    gap: var(--gap-xs, 8px);
+    align-items: center;
+    text-align: center;
+    overflow: clip;
+  }
+
+  .quiz-question--buttons-with-image .quiz-answer > .quiz-answer__media {
+    display: block;
+    width: 100%;
+    aspect-ratio: var(--quiz-answer-media-ratio, 3 / 2);
+    overflow: hidden;
+  }
+
+  .quiz-question--buttons-with-image .quiz-answer > .quiz-answer__label,
+  .quiz-question--buttons-with-image .quiz-answer > .quiz-answer__description {
+    padding-inline: var(--padding-lg);
+  }
+
+  .quiz-question--buttons-with-image .quiz-answer > .quiz-answer__media--placeholder {
+    background-color: var(--color-border);
+  }
+
+  .quiz-answer__image {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  /* Mirrors the card hover conventions from base.css (card-hover-effect-*). */
+  @media (any-pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .quiz-question--buttons-with-image .quiz-answer .quiz-answer__image {
+      transition: transform var(--hover-transition-duration, 0.25s) var(--hover-transition-timing, ease-out);
+    }
+
+    .quiz-question--buttons-with-image .quiz-answer:hover .quiz-answer__image,
+    .quiz-question--buttons-with-image .quiz-answer:focus-visible .quiz-answer__image {
+      transform: scale(var(--hover-scale-amount, 1.03));
+    }
+  }
+
+  .quiz-question--swatches .quiz-answer > .quiz-answer__swatch {
+    display: block;
+  }
+
+  .quiz-question--swatches .quiz-answer {
+    width: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: var(--gap-xs, 8px);
+    padding: var(--padding-sm) var(--padding-lg);
+    border-radius: var(--style-border-radius-pills, 99px);
+  }
+
+  .quiz-question--swatches .quiz-answer__check,
+  .quiz-question--swatches .quiz-answer__description {
+    display: none;
+  }
+
+  @media screen and (max-width: 749px) {
+    .quiz-answer {
+      padding: var(--padding-sm, 10px) var(--padding-md, 14px);
+      gap: 0.15rem;
+    }
+
+    .quiz-answer__label {
+      font-size: 1.0625rem;
+      font-weight: 600;
+      line-height: 1.3;
+    }
+
+    .quiz-answer__description {
+      font-size: 0.8125rem;
+    }
+
+    .quiz-answer__check {
+      top: 0.5rem;
+      right: 0.5rem;
+      width: 18px;
+      height: 18px;
+    }
+
+    .quiz-answer__check svg {
+      width: 10px;
+      height: 10px;
+    }
+
+    .quiz-question--buttons-with-image .quiz-answer {
+      padding: 0;
+      padding-block-end: var(--padding-sm, 10px);
+      gap: var(--gap-xs, 8px);
+    }
+
+    .quiz-question--buttons-with-image .quiz-answer > .quiz-answer__media {
+      aspect-ratio: 16 / 9;
+    }
+
+    .quiz-question--buttons-with-image .quiz-answer > .quiz-answer__label,
+    .quiz-question--buttons-with-image .quiz-answer > .quiz-answer__description {
+      padding-inline: var(--padding-md, 14px);
+    }
+
+    .quiz-question--swatches .quiz-answer {
+      padding: 0.5rem 0.875rem;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:names.quiz_answer",
+  "tag": null,
+  "settings": [
+    {
+      "type": "text",
+      "id": "label",
+      "label": "t:settings.label",
+      "default": "t:text_defaults.quiz_answer"
+    },
+    {
+      "type": "text",
+      "id": "value",
+      "label": "t:settings.answer_value",
+      "info": "t:info.quiz_answer_value"
+    },
+    {
+      "type": "image_picker",
+      "id": "image",
+      "label": "t:settings.image",
+      "info": "t:info.quiz_answer_image"
+    },
+    {
+      "type": "color",
+      "id": "color",
+      "label": "t:settings.color",
+      "info": "t:info.quiz_answer_color"
+    },
+    {
+      "type": "text",
+      "id": "description",
+      "label": "t:settings.description"
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:names.quiz_answer"
+    }
+  ]
+}
+{% endschema %}

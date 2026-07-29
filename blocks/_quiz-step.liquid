@@ -1,0 +1,165 @@
+{% liquid
+  assign questions_direction = block.settings.questions_direction | default: 'column'
+%}
+
+<div
+  class="quiz__step"
+  ref="steps[]"
+  data-quiz-step
+  style="--quiz-step-gap: {{ block.settings.gap }}px;"
+  {{ block.shopify_attributes }}
+>
+  <div class="quiz__step-layer">
+    <div
+      class="quiz__step-content quiz__step-content--{{ questions_direction }}"
+      data-quiz-step-content
+    >
+      {% content_for 'blocks' %}
+    </div>
+  </div>
+</div>
+
+{% stylesheet %}
+  .quiz__step-content {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--quiz-step-gap, 28px);
+  }
+
+  .quiz__step-questions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--quiz-step-gap, 28px);
+    min-width: 0;
+    width: 100%;
+  }
+
+  .quiz__step-content--row {
+    flex-direction: row;
+    align-items: flex-start;
+  }
+
+  .quiz__step-content--row > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .quiz__step-content--has-media {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: var(--quiz-step-gap, 28px);
+    row-gap: 0;
+    align-items: start;
+  }
+
+  .quiz__step-media {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .quiz__step-content .image-block {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .quiz__step-content .placeholder-image,
+  .quiz__step-content .image-block__image {
+    width: 100%;
+    height: auto;
+    aspect-ratio: var(--ratio, 16 / 9);
+  }
+
+  @media screen and (max-width: 749px) {
+    .quiz__step-content--row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .quiz__step-content--has-media {
+      display: flex;
+      flex-direction: column;
+      gap: var(--quiz-step-gap, 28px);
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:names.quiz_step",
+  "tag": null,
+  "blocks": [
+    {
+      "type": "_quiz-question"
+    },
+    {
+      "type": "@theme"
+    },
+    {
+      "type": "@app"
+    }
+  ],
+  "settings": [
+    {
+      "type": "select",
+      "id": "questions_direction",
+      "label": "t:settings.direction",
+      "options": [
+        {
+          "value": "column",
+          "label": "t:options.vertical"
+        },
+        {
+          "value": "row",
+          "label": "t:options.horizontal"
+        }
+      ],
+      "default": "column"
+    },
+    {
+      "type": "range",
+      "id": "gap",
+      "label": "t:settings.gap",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "unit": "px",
+      "default": 28
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:names.quiz_step",
+      "blocks": {
+        "question": {
+          "type": "_quiz-question",
+          "blocks": {
+            "answer_1": {
+              "type": "_quiz-answer",
+              "settings": {
+                "label": "Yes",
+                "value": "yes"
+              }
+            },
+            "answer_2": {
+              "type": "_quiz-answer",
+              "settings": {
+                "label": "No",
+                "value": "no"
+              }
+            }
+          },
+          "block_order": ["answer_1", "answer_2"]
+        },
+        "image": {
+          "type": "image",
+          "settings": {
+            "image_ratio": "landscape"
+          }
+        }
+      },
+      "block_order": ["question", "image"]
+    }
+  ]
+}
+{% endschema %}

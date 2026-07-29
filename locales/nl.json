@@ -9,6 +9,28 @@
  */
 {
   "blocks": {
+    "quiz": {
+      "progress": "Question {{ current }} of {{ total }}",
+      "select_placeholder": "Select one",
+      "range_min": "Minimum",
+      "range_max": "Maximum",
+      "loading": "Finding your match...",
+      "loading_analyzing": "Analyzing your answers...",
+      "loading_matching": "Finding the best match...",
+      "loading_almost": "Almost there...",
+      "loading_ready": "Preparing your results...",
+      "results_title": "Results",
+      "top_pick": "Top pick",
+      "view_product": "View product",
+      "shop_collection": "Shop collection",
+      "also_matched": "Also matched to your answers",
+      "more": "More",
+      "less": "Less",
+      "retake_title": "Retake the quiz",
+      "retake_description": "Want to see how different answers might change your match?",
+      "retake": "Retake quiz",
+      "no_results": "No matching products found. Try adjusting your answers."
+    },
     "load_video": "Video laden: {{ description }}",
     "sold_out": "Uitverkocht",
     "email_signup": {
@@ -182,7 +204,7 @@
     "grid_view": {
       "default_view": "Standaard",
       "grid_fieldset": "Kolomgrid",
-      "single_item": "Eén",
+      "single_item": "EГ©n",
       "zoom_out": "Uitzoomen"
     },
     "recently_viewed_products": "Recent beoordeeld",
@@ -292,8 +314,8 @@
       "subtext": "Je cadeaubon",
       "shop_link": "Webshop bezoeken",
       "add_to_apple_wallet": "Aan Apple Wallet toevoegen",
-      "qr_image_alt": "QR-code — scan om cadeaubon te verzilveren",
-      "copy_code": "Cadeauboncode kopiëren",
+      "qr_image_alt": "QR-code вЂ” scan om cadeaubon te verzilveren",
+      "copy_code": "Cadeauboncode kopiГ«ren",
       "expiration_date": "Verloopt op {{ expires_on }}",
       "copy_code_success": "Code gekopieerd",
       "expired": "Verlopen"
@@ -301,7 +323,7 @@
   },
   "blogs": {
     "article": {
-      "comment_author_separator": "•",
+      "comment_author_separator": "вЂў",
       "comments_heading": {
         "one": "{{ count }} reactie",
         "other": "{{ count }} reacties"
